@@ -1,46 +1,17 @@
 #include <pango/pango.h>
 #include <pango/pangocairo.h>
 
-int
-main (int argc, char *argv[])
+static PangoLines *
+format_text (const char *text)
 {
-  const char *filename;
   PangoContext *context;
   PangoLineBreaker *breaker;
-  int x, y, width;
   PangoLines *lines;
+  int x, y, width;
   int inc, m, w, w2;
-  cairo_surface_t *surface;
-  cairo_t *cr;
-  char *text;
-  gsize length;
-  GError *error = NULL;
-
-  if (argc != 3)
-    {
-      g_printerr ("Usage: %s INPUT_FILENAME OUTPUT_FILENAME\n", argv[0]);
-      return 1;
-    }
-
-  if (!g_file_get_contents (argv[1], &text, &length, &error))
-    {
-      g_printerr ("%s\n", error->message);
-      return 1;
-    }
-
-  filename = argv[2];
 
   context = pango_font_map_create_context (pango_font_map_get_default ());
-
-  surface = cairo_image_surface_create (CAIRO_FORMAT_ARGB32, 400, 600);
-  cr = cairo_create (surface);
-  cairo_set_source_rgb (cr, 1, 1, 1);
-  cairo_paint (cr);
-  cairo_set_source_rgb (cr, 0, 0, 0);
-
   breaker = pango_line_breaker_new (context);
-
-  g_print ("Using %s\n", G_OBJECT_TYPE_NAME (breaker));
 
   pango_line_breaker_add_text (breaker, text, -1, NULL);
 
@@ -97,9 +68,19 @@ main (int argc, char *argv[])
         }
     }
 
+  g_object_unref (breaker);
+  g_object_unref (context);
+
+  return lines;
+}
+
+static void
+draw_lines (cairo_t *cr, PangoLines *lines)
+{
   for (int i = 0; i < pango_lines_get_line_count (lines); i++)
     {
       PangoLine *line = pango_lines_get_lines (lines)[i];
+      int x, y;
 
       pango_lines_get_line_position (lines, i, &x, &y);
 
@@ -108,17 +89,48 @@ main (int argc, char *argv[])
       pango_cairo_show_line (cr, line);
       cairo_restore (cr);
     }
+}
+
+int
+main (int argc, char *argv[])
+{
+  const char *filename;
+  PangoLines *lines;
+  cairo_surface_t *surface;
+  cairo_t *cr;
+  char *text;
+  gsize length;
+  GError *error = NULL;
+
+  if (argc != 3)
+    {
+      g_printerr ("Usage: %s INPUT_FILENAME OUTPUT_FILENAME\n", argv[0]);
+      return 1;
+    }
+
+  if (!g_file_get_contents (argv[1], &text, &length, &error))
+    {
+      g_printerr ("%s\n", error->message);
+      return 1;
+    }
+
+  filename = argv[2];
+
+  surface = cairo_image_surface_create (CAIRO_FORMAT_ARGB32, 400, 600);
+  cr = cairo_create (surface);
+  cairo_set_source_rgb (cr, 1, 1, 1);
+  cairo_paint (cr);
+  cairo_set_source_rgb (cr, 0, 0, 0);
+
+  lines = format_text (text);
+  draw_lines (cr, lines);
+  g_object_unref (lines);
 
   cairo_surface_write_to_png (surface, filename);
   g_print ("Output written to %s\n", filename);
 
-  g_object_unref (lines);
-  g_object_unref (breaker);
-
   cairo_surface_destroy (surface);
   cairo_destroy (cr);
-
-  g_object_unref (context);
 
   return 0;
 }
