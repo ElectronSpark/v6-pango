@@ -21,17 +21,26 @@
 
 #include "config.h"
 
-/*
- * PangoFontset
+/**
+ * PangoFontset:
+ *
+ * A `PangoFontset` represents a set of `PangoFont` to use when rendering text.
+ *
+ * A `PangoFontset` is the result of resolving a `PangoFontDescription`
+ * against a particular `PangoContext`. It has operations for finding the
+ * component font for a particular Unicode character, and for finding a
+ * composite set of metrics for the entire fontset.
+ *
+ * To obtain a `PangoFontset`, use [method@Pango.Context.load_fontset] or
+ * [method@Pango.FontMap.load_fontset].
  */
 
+#include "pango-fontset-private.h"
 #include "pango-types.h"
-#include "pango-font-private.h"
-#include "pango-fontset.h"
+#include "pango-font-metrics-private.h"
 #include "pango-impl-utils.h"
 
 static PangoFontMetrics *pango_fontset_real_get_metrics (PangoFontset *fontset);
-
 
 G_DEFINE_ABSTRACT_TYPE (PangoFontset, pango_fontset, G_TYPE_OBJECT);
 
@@ -58,8 +67,8 @@ pango_fontset_class_init (PangoFontsetClass *class)
  * Return value: (transfer full): a `PangoFont`
  */
 PangoFont *
-pango_fontset_get_font (PangoFontset  *fontset,
-                        guint          wc)
+pango_fontset_get_font (PangoFontset *fontset,
+                        guint         wc)
 {
 
   g_return_val_if_fail (PANGO_IS_FONTSET (fontset), NULL);
@@ -76,11 +85,27 @@ pango_fontset_get_font (PangoFontset  *fontset,
  * Return value: a `PangoFontMetrics` object
  */
 PangoFontMetrics *
-pango_fontset_get_metrics (PangoFontset  *fontset)
+pango_fontset_get_metrics (PangoFontset *fontset)
 {
   g_return_val_if_fail (PANGO_IS_FONTSET (fontset), NULL);
 
   return PANGO_FONTSET_GET_CLASS (fontset)->get_metrics (fontset);
+}
+
+/*< private >
+ * pango_fontset_get_language:
+ * @fontset: a `PangoFontset`
+ *
+ * Gets the language that the fontset was created for.
+ *
+ * Returns: the language that @fontset was created for
+ */
+PangoLanguage *
+pango_fontset_get_language (PangoFontset *fontset)
+{
+  g_return_val_if_fail (PANGO_IS_FONTSET (fontset), NULL);
+
+  return PANGO_FONTSET_GET_CLASS (fontset)->get_language (fontset);
 }
 
 /**
@@ -93,8 +118,6 @@ pango_fontset_get_metrics (PangoFontset  *fontset)
  * each one.
  *
  * If @func returns %TRUE, that stops the iteration.
- *
- * Since: 1.4
  */
 void
 pango_fontset_foreach (PangoFontset           *fontset,
@@ -112,22 +135,12 @@ get_first_metrics_foreach (PangoFontset  *fontset,
                            PangoFont     *font,
                            gpointer       data)
 {
-  PangoFontMetrics *fontset_metrics = data;
-  PangoLanguage *language = PANGO_FONTSET_GET_CLASS (fontset)->get_language (fontset);
-  PangoFontMetrics *font_metrics = pango_font_get_metrics (font, language);
-  guint save_ref_count;
+  PangoFontMetrics **fontset_metrics = data;
+  PangoLanguage *language = pango_fontset_get_language (fontset);
 
-  /* Initialize the fontset metrics to metrics of the first font in the
-   * fontset; saving the refcount and restoring it is a bit of hack but avoids
-   * having to update this code for each metrics addition.
-   */
-  save_ref_count = fontset_metrics->ref_count;
-  *fontset_metrics = *font_metrics;
-  fontset_metrics->ref_count = save_ref_count;
+  *fontset_metrics = pango_font_get_metrics (font, language);
 
-  pango_font_metrics_unref (font_metrics);
-
-  return TRUE;                  /* Stops iteration */
+  return TRUE; /* Stops iteration */
 }
 
 static PangoFontMetrics *
@@ -141,15 +154,15 @@ pango_fontset_real_get_metrics (PangoFontset  *fontset)
   PangoFont *font;
   PangoLanguage *language;
 
-  language = PANGO_FONTSET_GET_CLASS (fontset)->get_language (fontset);
+  language = pango_fontset_get_language (fontset);
   sample_str = pango_language_get_sample_string (language);
 
   count = 0;
-  metrics = pango_font_metrics_new ();
+  metrics = NULL;
   fonts_seen = g_hash_table_new_full (NULL, NULL, g_object_unref, NULL);
 
   /* Initialize the metrics from the first font in the fontset */
-  pango_fontset_foreach (fontset, get_first_metrics_foreach, metrics);
+  pango_fontset_foreach (fontset, get_first_metrics_foreach, &metrics);
 
   p = sample_str;
   while (*p)
@@ -178,7 +191,7 @@ pango_fontset_real_get_metrics (PangoFontset  *fontset)
                   metrics->approximate_digit_width += raw_metrics->approximate_digit_width;
                 }
               count++;
-              pango_font_metrics_unref (raw_metrics);
+              pango_font_metrics_free (raw_metrics);
             }
           else
             g_object_unref (font);

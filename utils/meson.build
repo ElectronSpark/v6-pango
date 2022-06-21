@@ -9,17 +9,17 @@ pango_view_deps = [
   libpango_dep,
 ]
 
-if build_pangoft2
-  pango_view_sources += 'viewer-pangoft2.c'
-  pango_view_deps += libpangoft2_dep
-endif
+extra_cflags = [
+  '-DPACKAGE_NAME="@0@"'.format(meson.project_name()),
+  '-DPACKAGE_VERSION="@0@"'.format(meson.project_version())
+]
 
-if xft_dep.found() and build_pangoft2
+if x11_dep.found()
   pango_view_sources += [
-    'viewer-pangoxft.c',
     'viewer-x.c',
   ]
-  pango_view_deps += [ libpangoft2_dep, libpangoxft_dep, ]
+  extra_cflags += [ '-DHAVE_X' ]
+  pango_view_deps += [ x11_dep ]
 endif
 
 if cairo_dep.found()
@@ -27,17 +27,13 @@ if cairo_dep.found()
     'viewer-cairo.c',
     'viewer-pangocairo.c',
   ]
-  pango_view_deps += libpangocairo_dep
 endif
 
 pango_view = executable('pango-view', pango_view_sources,
                         dependencies: pango_view_deps,
                         include_directories: [ root_inc ],
                         install: true,
-                        c_args: common_cflags + pango_debug_cflags + [
-                          '-DPACKAGE_NAME="@0@"'.format(meson.project_name()),
-                          '-DPACKAGE_VERSION="@0@"'.format(meson.project_version()),
-                        ])
+                        c_args: extra_cflags)
 
 help2man = find_program('help2man', required: false)
 # help2man has to run pango-view to generate the man page, which it can't do if
@@ -66,8 +62,7 @@ if cairo_dep.found()
 
   pango_list_deps = [
     pango_deps,
-    libpango_dep,
-    libpangocairo_dep
+    libpango_dep
   ]
 
   pango_list = executable('pango-list', pango_list_sources,
@@ -85,8 +80,7 @@ if cairo_dep.found()
 
   pango_segmentation_deps = [
     pango_deps,
-    libpango_dep,
-    libpangocairo_dep
+    libpango_dep
   ]
 
   pango_segmentation = executable('pango-segmentation',

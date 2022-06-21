@@ -24,8 +24,12 @@
 #include "pango-break.h"
 #include "pango-script-private.h"
 #include "pango-emoji-private.h"
-#include "pango-attributes-private.h"
+#include "pango-attributes.h"
+#include "pango-attr-private.h"
+#include "pango-attr-list-private.h"
+#include "pango-attr-iterator-private.h"
 #include "pango-break-table.h"
+#include "pango-item-private.h"
 #include "pango-impl-utils.h"
 #include <string.h>
 
@@ -142,7 +146,6 @@ typedef enum
 static void
 default_break (const char    *text,
                int            length,
-               PangoAnalysis *analysis G_GNUC_UNUSED,
                PangoLogAttr  *attrs,
                int            attrs_len G_GNUC_UNUSED)
 {
@@ -158,8 +161,8 @@ default_break (const char    *text,
    * before we start, and then never assign %FALSE to anything
    */
 
-  const gchar *next;
-  gint i;
+  const char *next;
+  int i;
 
   gunichar prev_wc;
   gunichar next_wc;
@@ -170,7 +173,7 @@ default_break (const char    *text,
   GUnicodeBreakType prev_break_type;
   GUnicodeBreakType prev_prev_break_type;
 
-  PangoScript prev_script;
+  GUnicodeScript prev_script;
 
   /* See Grapheme_Cluster_Break Property Values table of UAX#29 */
   typedef enum
@@ -209,7 +212,7 @@ default_break (const char    *text,
     WB_WSegSpace,
   } WordBreakType;
   WordBreakType prev_prev_WB_type = WB_Other, prev_WB_type = WB_Other;
-  gint prev_WB_i = -1;
+  int prev_WB_i = -1;
 
   /* See Sentence_Break Property Values table of UAX#29 */
   typedef enum
@@ -231,7 +234,7 @@ default_break (const char    *text,
     SB_STerm_Close_Sp,
   } SentenceBreakType;
   SentenceBreakType prev_prev_SB_type = SB_Other, prev_SB_type = SB_Other;
-  gint prev_SB_i = -1;
+  int prev_SB_i = -1;
 
   /* Rule LB25 with Example 7 of Customization */
   typedef enum
@@ -248,8 +251,8 @@ default_break (const char    *text,
   gunichar last_word_letter = 0;
   gunichar base_character = 0;
 
-  gint last_sentence_start = -1;
-  gint last_non_space = -1;
+  int last_sentence_start = -1;
+  int last_non_space = -1;
 
   gboolean prev_space_or_hyphen;
 
@@ -264,7 +267,7 @@ default_break (const char    *text,
   prev_break_type = G_UNICODE_BREAK_UNKNOWN;
   prev_prev_break_type = G_UNICODE_BREAK_UNKNOWN;
   prev_wc = 0;
-  prev_script = PANGO_SCRIPT_COMMON;
+  prev_script = G_UNICODE_SCRIPT_COMMON;
   prev_jamo = NO_JAMO;
   prev_space_or_hyphen = FALSE;
 
@@ -297,7 +300,7 @@ default_break (const char    *text,
       /* Emoji extended pictographics */
       gboolean is_Extended_Pictographic;
 
-      PangoScript script;
+      GUnicodeScript script;
 
       wc = next_wc;
       break_type = next_break_type;
@@ -541,7 +544,7 @@ default_break (const char    *text,
 	prev_GB_type = GB_type;
       }
 
-      script = (PangoScript)g_unichar_get_script (wc);
+      script = g_unichar_get_script (wc);
       /* ---- UAX#29 Word Boundaries ---- */
       {
 	is_word_boundary = FALSE;
@@ -553,10 +556,10 @@ default_break (const char    *text,
 	    /* Find the WordBreakType of wc */
 	    WB_type = WB_Other;
 
-	    if (script == PANGO_SCRIPT_KATAKANA)
+	    if (script == G_UNICODE_SCRIPT_KATAKANA)
 	      WB_type = WB_Katakana;
 
-	    if (script == PANGO_SCRIPT_HEBREW && type == G_UNICODE_OTHER_LETTER)
+	    if (script == G_UNICODE_SCRIPT_HEBREW && type == G_UNICODE_OTHER_LETTER)
 	      WB_type = WB_Hebrew_Letter;
 
 	    if (WB_type == WB_Other)
@@ -674,7 +677,7 @@ default_break (const char    *text,
 		case G_UNICODE_TITLECASE_LETTER:
 		case G_UNICODE_UPPERCASE_LETTER:
 		Alphabetic:
-		  if (break_type != G_UNICODE_BREAK_COMPLEX_CONTEXT && script != PANGO_SCRIPT_HIRAGANA)
+		  if (break_type != G_UNICODE_BREAK_COMPLEX_CONTEXT && script != G_UNICODE_SCRIPT_HIRAGANA)
 		    WB_type = WB_ALetter; /* ALetter */
 		  break;
                 default:
@@ -1575,13 +1578,13 @@ default_break (const char    *text,
 
         switch ((int)prev_script)
           {
-          case PANGO_SCRIPT_COMMON:
+          case G_UNICODE_SCRIPT_COMMON:
             insert_hyphens = prev_wc == 0x00ad;
             break;
-          case PANGO_SCRIPT_HAN:
-          case PANGO_SCRIPT_HANGUL:
-          case PANGO_SCRIPT_HIRAGANA:
-          case PANGO_SCRIPT_KATAKANA:
+          case G_UNICODE_SCRIPT_HAN:
+          case G_UNICODE_SCRIPT_HANGUL:
+          case G_UNICODE_SCRIPT_HIRAGANA:
+          case G_UNICODE_SCRIPT_KATAKANA:
             insert_hyphens = FALSE;
             break;
           default:
@@ -1601,11 +1604,6 @@ default_break (const char    *text,
               space_or_hyphen = TRUE;
             break;
           default:
-            break;
-          }
-
-        if (!space_or_hyphen)
-          {
             if (wc == '-'    || /* Hyphen-minus */
                 wc == 0x058a || /* Armenian hyphen */
                 wc == 0x1400 || /* Canadian syllabics hyphen */
@@ -1617,9 +1615,15 @@ default_break (const char    *text,
                 wc == 0xfe63 || /* Small hyphen-minus */
                 wc == 0xff0d)   /* Fullwidth hyphen-minus */
               space_or_hyphen = TRUE;
+            break;
           }
 
-        if (attrs[i].is_word_boundary)
+        if (prev_wc == 0x2027)     /* Hyphenation point */
+          {
+            attrs[i].break_inserts_hyphen = TRUE;
+            attrs[i].break_removes_preceding = TRUE;
+          }
+        else if (attrs[i].is_word_boundary)
           attrs[i].break_inserts_hyphen = FALSE;
         else if (prev_space_or_hyphen)
           attrs[i].break_inserts_hyphen = FALSE;
@@ -1627,12 +1631,6 @@ default_break (const char    *text,
           attrs[i].break_inserts_hyphen = FALSE;
         else
           attrs[i].break_inserts_hyphen = insert_hyphens;
-
-        if (prev_wc == 0x2027)     /* Hyphenation point */
-          {
-            attrs[i].break_inserts_hyphen = TRUE;
-            attrs[i].break_removes_preceding = TRUE;
-          }
 
         prev_space_or_hyphen = space_or_hyphen;
       }
@@ -1679,28 +1677,28 @@ break_script (const char          *item_text,
 {
   switch (analysis->script)
     {
-    case PANGO_SCRIPT_ARABIC:
+    case G_UNICODE_SCRIPT_ARABIC:
       break_arabic (item_text, item_length, analysis, attrs, attrs_len);
       break;
 
-    case PANGO_SCRIPT_DEVANAGARI:
-    case PANGO_SCRIPT_BENGALI:
-    case PANGO_SCRIPT_GURMUKHI:
-    case PANGO_SCRIPT_GUJARATI:
-    case PANGO_SCRIPT_ORIYA:
-    case PANGO_SCRIPT_TAMIL:
-    case PANGO_SCRIPT_TELUGU:
-    case PANGO_SCRIPT_KANNADA:
-    case PANGO_SCRIPT_MALAYALAM:
-    case PANGO_SCRIPT_SINHALA:
+    case G_UNICODE_SCRIPT_DEVANAGARI:
+    case G_UNICODE_SCRIPT_BENGALI:
+    case G_UNICODE_SCRIPT_GURMUKHI:
+    case G_UNICODE_SCRIPT_GUJARATI:
+    case G_UNICODE_SCRIPT_ORIYA:
+    case G_UNICODE_SCRIPT_TAMIL:
+    case G_UNICODE_SCRIPT_TELUGU:
+    case G_UNICODE_SCRIPT_KANNADA:
+    case G_UNICODE_SCRIPT_MALAYALAM:
+    case G_UNICODE_SCRIPT_SINHALA:
       break_indic (item_text, item_length, analysis, attrs, attrs_len);
       break;
 
-    case PANGO_SCRIPT_THAI:
+    case G_UNICODE_SCRIPT_THAI:
       break_thai (item_text, item_length, analysis, attrs, attrs_len);
       break;
 
-    case PANGO_SCRIPT_LATIN:
+    case G_UNICODE_SCRIPT_LATIN:
       break_latin (item_text, item_length, analysis, attrs, attrs_len);
       break;
 
@@ -1792,7 +1790,7 @@ handle_allow_breaks (const char    *text,
   PangoAttrIterator iter;
   gboolean tailored = FALSE;
 
-  _pango_attr_list_get_iterator (attrs, &iter);
+  pango_attr_list_init_iterator (attrs, &iter);
 
   do
     {
@@ -1801,7 +1799,7 @@ handle_allow_breaks (const char    *text,
       if (!attr)
         continue;
 
-      if (!((PangoAttrInt*)attr)->value)
+      if (!attr->int_value)
         {
           int start, end;
           int start_pos, end_pos;
@@ -1828,7 +1826,7 @@ handle_allow_breaks (const char    *text,
     }
   while (pango_attr_iterator_next (&iter));
 
-  _pango_attr_iterator_destroy (&iter);
+  pango_attr_iterator_clear (&iter);
 
   return tailored;
 }
@@ -1845,7 +1843,7 @@ handle_words (const char    *text,
   PangoAttrIterator iter;
   gboolean tailored = FALSE;
 
-  _pango_attr_list_get_iterator (attrs, &iter);
+  pango_attr_list_init_iterator (attrs, &iter);
 
   do
     {
@@ -1934,7 +1932,7 @@ handle_words (const char    *text,
     }
   while (pango_attr_iterator_next (&iter));
 
-  _pango_attr_iterator_destroy (&iter);
+  pango_attr_iterator_clear (&iter);
 
   return tailored;
 }
@@ -1950,7 +1948,7 @@ handle_sentences (const char    *text,
   PangoAttrIterator iter;
   gboolean tailored = FALSE;
 
-  _pango_attr_list_get_iterator (attrs, &iter);
+  pango_attr_list_init_iterator (attrs, &iter);
 
   do
     {
@@ -2022,7 +2020,7 @@ handle_sentences (const char    *text,
     }
   while (pango_attr_iterator_next (&iter));
 
-  _pango_attr_iterator_destroy (&iter);
+  pango_attr_iterator_clear (&iter);
 
   return tailored;
 }
@@ -2038,12 +2036,12 @@ handle_hyphens (const char    *text,
   PangoAttrIterator iter;
   gboolean tailored = FALSE;
 
-  _pango_attr_list_get_iterator (attrs, &iter);
+  pango_attr_list_init_iterator (attrs, &iter);
 
   do {
     const PangoAttribute *attr = pango_attr_iterator_get (&iter, PANGO_ATTR_INSERT_HYPHENS);
 
-    if (attr && ((PangoAttrInt*)attr)->value == 0)
+    if (attr && attr->int_value == 0)
       {
         int start, end;
         int start_pos, end_pos;
@@ -2071,7 +2069,7 @@ handle_hyphens (const char    *text,
       }
   } while (pango_attr_iterator_next (&iter));
 
-  _pango_attr_iterator_destroy (&iter);
+  pango_attr_iterator_clear (&iter);
 
   return tailored;
 }
@@ -2091,22 +2089,22 @@ break_attrs (const char   *text,
   GSList *l;
   gboolean tailored = FALSE;
 
-  _pango_attr_list_init (&allow_breaks);
-  _pango_attr_list_init (&words);
-  _pango_attr_list_init (&sentences);
-  _pango_attr_list_init (&hyphens);
+  pango_attr_list_init (&allow_breaks);
+  pango_attr_list_init (&words);
+  pango_attr_list_init (&sentences);
+  pango_attr_list_init (&hyphens);
 
   for (l = attributes; l; l = l->next)
     {
       PangoAttribute *attr = l->data;
 
-      if (attr->klass->type == PANGO_ATTR_ALLOW_BREAKS)
+      if (attr->type == PANGO_ATTR_ALLOW_BREAKS)
         pango_attr_list_insert (&allow_breaks, pango_attribute_copy (attr));
-      else if (attr->klass->type == PANGO_ATTR_WORD)
+      else if (attr->type == PANGO_ATTR_WORD)
         pango_attr_list_insert (&words, pango_attribute_copy (attr));
-      else if (attr->klass->type == PANGO_ATTR_SENTENCE)
+      else if (attr->type == PANGO_ATTR_SENTENCE)
         pango_attr_list_insert (&sentences, pango_attribute_copy (attr));
-      else if (attr->klass->type == PANGO_ATTR_INSERT_HYPHENS)
+      else if (attr->type == PANGO_ATTR_INSERT_HYPHENS)
         pango_attr_list_insert (&hyphens, pango_attribute_copy (attr));
     }
 
@@ -2122,10 +2120,10 @@ break_attrs (const char   *text,
   tailored |= handle_allow_breaks (text, length, &allow_breaks, offset,
                                    log_attrs, log_attrs_len);
 
-  _pango_attr_list_destroy (&allow_breaks);
-  _pango_attr_list_destroy (&words);
-  _pango_attr_list_destroy (&sentences);
-  _pango_attr_list_destroy (&hyphens);
+  pango_attr_list_destroy (&allow_breaks);
+  pango_attr_list_destroy (&words);
+  pango_attr_list_destroy (&sentences);
+  pango_attr_list_destroy (&hyphens);
 
   return tailored;
 }
@@ -2162,64 +2160,31 @@ tailor_break (const char    *text,
  * pango_default_break:
  * @text: text to break. Must be valid UTF-8
  * @length: length of text in bytes (may be -1 if @text is nul-terminated)
- * @analysis: (nullable): a `PangoAnalysis` structure for the @text
  * @attrs: logical attributes to fill in
  * @attrs_len: size of the array passed as @attrs
  *
  * This is the default break algorithm.
  *
  * It applies rules from the [Unicode Line Breaking Algorithm](http://www.unicode.org/unicode/reports/tr14/)
- * without language-specific tailoring, therefore the @analyis argument is unused
- * and can be %NULL.
+ * without language-specific tailoring.
  *
  * See [func@Pango.tailor_break] for language-specific breaks.
  *
  * See [func@Pango.attr_break] for attribute-based customization.
  */
 void
-pango_default_break (const char    *text,
-                     int            length,
-                     PangoAnalysis *analysis G_GNUC_UNUSED,
-                     PangoLogAttr  *attrs,
-                     int            attrs_len G_GNUC_UNUSED)
+pango_default_break (const char   *text,
+                     int           length,
+                     PangoLogAttr *attrs,
+                     int           attrs_len G_GNUC_UNUSED)
 {
   PangoLogAttr before = *attrs;
 
-  default_break (text, length, analysis, attrs, attrs_len);
+  default_break (text, length, attrs, attrs_len);
 
   attrs->is_line_break      |= before.is_line_break;
   attrs->is_mandatory_break |= before.is_mandatory_break;
   attrs->is_cursor_position |= before.is_cursor_position;
-}
-
-/**
- * pango_break:
- * @text: the text to process. Must be valid UTF-8
- * @length: length of @text in bytes (may be -1 if @text is nul-terminated)
- * @analysis: `PangoAnalysis` structure for @text
- * @attrs: (array length=attrs_len): an array to store character information in
- * @attrs_len: size of the array passed as @attrs
- *
- * Determines possible line, word, and character breaks
- * for a string of Unicode text with a single analysis.
- *
- * For most purposes you may want to use [func@Pango.get_log_attrs].
- *
- * Deprecated: 1.44: Use [func@Pango.default_break],
- *   [func@Pango.tailor_break] and [func@Pango.attr_break].
- */
-void
-pango_break (const char    *text,
-             gint           length,
-             PangoAnalysis *analysis,
-             PangoLogAttr  *attrs,
-             int            attrs_len)
-{
-  g_return_if_fail (analysis != NULL);
-  g_return_if_fail (attrs != NULL);
-
-  default_break (text, length, analysis, attrs, attrs_len);
-  tailor_break (text, length, analysis, -1, attrs, attrs_len);
 }
 
 /**
@@ -2242,8 +2207,6 @@ pango_break (const char    *text,
  *
  * Note that it is better to pass -1 for @offset and use [func@Pango.attr_break]
  * to apply attributes to the whole paragraph.
- *
- * Since: 1.44
  */
 void
 pango_tailor_break (const char    *text,
@@ -2284,8 +2247,6 @@ pango_tailor_break (const char    *text,
  *
  * The line breaks are assumed to have been produced
  * by [func@Pango.default_break] and [func@Pango.tailor_break].
- *
- * Since: 1.50
  */
 void
 pango_attr_break (const char    *text,
@@ -2320,6 +2281,7 @@ pango_attr_break (const char    *text,
  * pango_get_log_attrs:
  * @text: text to process. Must be valid UTF-8
  * @length: length in bytes of @text
+ * @attr_list: (nullable): `PangoAttrList` to apply
  * @level: embedding level, or -1 if unknown
  * @language: language tag
  * @attrs: (array length=attrs_len): array with one `PangoLogAttr`
@@ -2339,6 +2301,7 @@ pango_attr_break (const char    *text,
 void
 pango_get_log_attrs (const char    *text,
                      int            length,
+                     PangoAttrList *attr_list,
                      int            level,
                      PangoLanguage *language,
                      PangoLogAttr  *attrs,
@@ -2354,7 +2317,7 @@ pango_get_log_attrs (const char    *text,
   analysis.level = level;
   analysis.language = language;
 
-  pango_default_break (text, length, &analysis, attrs, attrs_len);
+  pango_default_break (text, length, attrs, attrs_len);
 
   chars_broken = 0;
 
@@ -2362,7 +2325,7 @@ pango_get_log_attrs (const char    *text,
   do
     {
       const char *run_start, *run_end;
-      PangoScript script;
+      GUnicodeScript script;
       int chars_in_range;
 
       pango_script_iter_get_range (&iter, &run_start, &run_end, &script);
@@ -2381,6 +2344,9 @@ pango_get_log_attrs (const char    *text,
     }
   while (pango_script_iter_next (&iter));
   _pango_script_iter_fini (&iter);
+
+  if (attr_list)
+    pango_attr_break (text, length, attr_list, 0, attrs, attrs_len);
 
   if (chars_broken + 1 > attrs_len)
     g_warning ("pango_get_log_attrs: attrs_len should have been at least %d, but was %d.  Expect corrupted memory.",

@@ -23,7 +23,7 @@
 
 #include <locale.h>
 #include <gio/gio.h>
-#include <pango/pangocairo.h>
+#include <pango/pango.h>
 
 #define N_SENTENCES 20
 
@@ -41,8 +41,6 @@ random_word (PangoDirection dir)
         return ltr_words[g_test_rand_int_range (0, n_ltr_words)];
       case PANGO_DIRECTION_RTL:
         return rtl_words[g_test_rand_int_range (0, n_rtl_words)];
-      case PANGO_DIRECTION_TTB_LTR:
-      case PANGO_DIRECTION_TTB_RTL:
       case PANGO_DIRECTION_WEAK_LTR:
       case PANGO_DIRECTION_WEAK_RTL:
       case PANGO_DIRECTION_NEUTRAL:
@@ -93,12 +91,12 @@ compare_size (gconstpointer a,
 
 static void
 layout_check_size (PangoLayout *layout,
-                   int          width,
-                   Size        *out_size)
+                   int                width,
+                   Size              *out_size)
 {
   out_size->set_width = width;
   pango_layout_set_width (layout, width);
-  pango_layout_get_size (layout, &out_size->width, &out_size->height);
+  pango_lines_get_size (pango_layout_get_lines (layout), &out_size->width, &out_size->height);
 }
 
 static void
@@ -113,7 +111,7 @@ test_wrap_char (gconstpointer data)
   Size sizes[100];
   gsize i, j;
 
-  context = pango_font_map_create_context (pango_cairo_font_map_get_default ());
+  context = pango_context_new ();
   desc = pango_font_description_from_string ("Sans 10");
   layout = pango_layout_new (context);
   pango_layout_set_font_description (layout, desc);
@@ -183,7 +181,7 @@ test_wrap_char_min_width (gconstpointer data)
   gsize j;
   int test_width, ref_width;
 
-  context = pango_font_map_create_context (pango_cairo_font_map_get_default ());
+  context = pango_context_new ();
   desc = pango_font_description_from_string ("Sans 10");
   ref_layout = pango_layout_new (context);
   pango_layout_set_font_description (ref_layout, desc);
@@ -209,8 +207,8 @@ test_wrap_char_min_width (gconstpointer data)
       g_string_free (ref_string, TRUE);
       g_free (sentence);
 
-      pango_layout_get_size (test_layout, &test_width, NULL);
-      pango_layout_get_size (ref_layout, &ref_width, NULL);
+      pango_lines_get_size (pango_layout_get_lines (test_layout), &test_width, NULL);
+      pango_lines_get_size (pango_layout_get_lines (ref_layout), &ref_width, NULL);
 
       g_assert_cmpint (test_width, <=, ref_width);
     }

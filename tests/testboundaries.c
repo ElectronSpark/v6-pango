@@ -63,10 +63,10 @@ log_attr_foreach (const char     *text,
 		  CharForeachFunc func,
 		  gpointer        data)
 {
-  const gchar *next = text;
-  gint length = strlen (text);
-  const gchar *end = text + length;
-  gint i = 0;
+  const char *next = text;
+  int length = strlen (text);
+  const char *end = text + length;
+  int i = 0;
   gunichar prev_wc;
   gunichar next_wc;
   GUnicodeType prev_type;
@@ -282,12 +282,7 @@ check_invariants (const char *text)
   len = g_utf8_strlen (text, -1);
   attrs = g_new0 (PangoLogAttr, len + 1);
 
-  pango_get_log_attrs (text,
-		       -1,
-		       0,
-		       pango_language_from_string ("C"),
-		       attrs,
-		       len + 1);
+  pango_get_log_attrs (text, -1, NULL, 0, pango_language_from_string ("C"), attrs, len + 1);
 
   check_line_invariants (text, attrs);
   check_sentence_invariants (text, attrs);

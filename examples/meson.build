@@ -1,18 +1,18 @@
 examples = []
 
-if pango_cairo_backends.contains('png')
+if cairo_png_dep.found()
   examples += [
+    'first-steps',
     'cairoshape',
     'cairosimple',
     'cairotwisted',
+    'parshape',
+    'columns',
+    'userfont',
   ]
 endif
 
-examples_deps = [ libpango_dep, libpangocairo_dep, ]
-
-if pango_font_backends.contains('freetype')
-  examples_deps += libpangoft2_dep
-endif
+examples_deps = [ libpango_dep ]
 
 # somebody will have to fix this
 # if host_system == 'windows'

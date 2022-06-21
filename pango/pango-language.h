@@ -1,26 +1,23 @@
-/* Pango
- * pango-language.h: Language handling routines
- *
+/*
  * Copyright (C) 1999 Red Hat Software
  *
+ * SPDX-License-Identifier: LGPL-2.1-or-later
+ *
  * This library is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Library General Public
+ * modify it under the terms of the GNU Lesser General Public
  * License as published by the Free Software Foundation; either
- * version 2 of the License, or (at your option) any later version.
+ * version 2.1 of the License, or (at your option) any later version.
  *
  * This library is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Library General Public License for more details.
+ * Lesser General Public License for more details.
  *
- * You should have received a copy of the GNU Library General Public
- * License along with this library; if not, write to the
- * Free Software Foundation, Inc., 59 Temple Place - Suite 330,
- * Boston, MA 02111-1307, USA.
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library; if not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef __PANGO_LANGUAGE_H__
-#define __PANGO_LANGUAGE_H__
+#pragma once
 
 #include <glib.h>
 #include <glib-object.h>
@@ -36,10 +33,10 @@ G_BEGIN_DECLS
 PANGO_AVAILABLE_IN_ALL
 GType                   pango_language_get_type                 (void) G_GNUC_CONST;
 
-PANGO_AVAILABLE_IN_1_16
+PANGO_AVAILABLE_IN_ALL
 PangoLanguage *         pango_language_get_default              (void) G_GNUC_CONST;
 
-PANGO_AVAILABLE_IN_1_48
+PANGO_AVAILABLE_IN_ALL
 PangoLanguage **        pango_language_get_preferred            (void) G_GNUC_CONST;
 
 PANGO_AVAILABLE_IN_ALL
@@ -58,13 +55,11 @@ PANGO_AVAILABLE_IN_ALL
 gboolean                pango_language_matches                  (PangoLanguage  *language,
                                                                  const char     *range_list) G_GNUC_PURE;
 
-PANGO_AVAILABLE_IN_1_4
+PANGO_AVAILABLE_IN_ALL
 gboolean                pango_language_includes_script          (PangoLanguage  *language,
-                                                                 PangoScript     script) G_GNUC_PURE;
-PANGO_AVAILABLE_IN_1_22
-const PangoScript *     pango_language_get_scripts              (PangoLanguage  *language,
+                                                                 GUnicodeScript  script) G_GNUC_PURE;
+PANGO_AVAILABLE_IN_ALL
+const GUnicodeScript *     pango_language_get_scripts           (PangoLanguage  *language,
                                                                  int            *num_scripts);
 
 G_END_DECLS
-
-#endif /* __PANGO_LANGUAGE_H__ */

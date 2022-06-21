@@ -2,10 +2,6 @@ test_cflags = [
   '-DSRCDIR=@0@'.format(meson.current_source_dir()),
 ]
 
-if xft_dep.found()
-  test_cflags += [ '-DHAVE_X', '-DHAVE_XFT' ]
-endif
-
 if host_system == 'windows'
   test_cflags += '-DHAVE_WIN32'
 elif host_system == 'darwin'
@@ -19,7 +15,6 @@ test_env.set('G_TEST_BUILDDIR', meson.current_build_dir())
 test_env.set('LC_ALL', 'en_US.UTF-8')
 
 tests = [
-  [ 'test-coverage' ],
   [ 'testboundaries' ],
   [ 'testboundaries_ucd' ],
   [ 'testcolor' ],
@@ -29,55 +24,27 @@ tests = [
   [ 'testtabs' ],
 ]
 
-if build_pangoft2
-  test_cflags += '-DHAVE_FREETYPE'
-  tests += [
-    [ 'test-ot-tags', [ 'test-ot-tags.c' ], [ libpangoft2_dep ] ],
-  ]
-endif
-
 if cairo_dep.found()
-  test_cflags += '-DHAVE_CAIRO'
   tests += [
-    [ 'test-bidi', [ 'test-bidi.c' ], [ libpangocairo_dep ] ],
-    [ 'testcontext', [ 'testcontext.c' ], [ libpangocairo_dep ] ],
-    [ 'testiter', [ 'testiter.c' ], [ libpangocairo_dep ] ],
-    [ 'test-ellipsize', [ 'test-ellipsize.c' ], [ libpangocairo_dep ] ],
-    [ 'markup-parse', [ 'markup-parse.c' , 'test-common.c' ], [ libpangocairo_dep ] ],
-    [ 'test-itemize', [ 'test-itemize.c', 'test-common.c' ], [ libpangocairo_dep ] ],
-    [ 'test-shape', [ 'test-shape.c', 'test-common.c' ], [ libpangocairo_dep ] ],
-    [ 'test-font', [ 'test-font.c' ], [ libpangocairo_dep ] ],
-    [ 'testattributes', [ 'testattributes.c', 'test-common.c' ], [ libpangocairo_dep ] ],
-    [ 'cxx-test', [ 'cxx-test.cpp' ], [ libpangocairo_dep, gobject_dep, harfbuzz_dep ] ],
-    [ 'test-harfbuzz', [ 'test-harfbuzz.c' ], [ libpangocairo_dep, gobject_dep, harfbuzz_dep ] ],
-    [ 'test-break', [ 'test-break.c', 'test-common.c', 'validate-log-attrs.c' ], [libpangocairo_dep, glib_dep, harfbuzz_dep ] ],
+    [ 'test-bidi', [ 'test-bidi.c' ] ],
+    [ 'testcontext', [ 'testcontext.c' ] ],
+    [ 'testiter', [ 'testiter.c' ] ],
+    [ 'test-ellipsize', [ 'test-ellipsize.c' ] ],
+    [ 'markup-parse', [ 'markup-parse.c' , 'test-common.c' ] ],
+    [ 'test-itemize', [ 'test-itemize.c', 'test-common.c' ] ],
+    [ 'test-font', [ 'test-font.c', 'test-common.c' ] ],
+    [ 'testattributes', [ 'testattributes.c', 'test-common.c' ] ],
+    [ 'cxx-test', [ 'cxx-test.cpp' ] ],
+    [ 'test-harfbuzz', [ 'test-harfbuzz.c' ] ],
+    [ 'test-break', [ 'test-break.c', 'test-common.c', 'validate-log-attrs.c' ] ],
+    [ 'testmisc', [ 'testmisc.c' ] ],
+    [ 'testserialize', [ 'testserialize.c', 'test-common.c' ] ],
+    [ 'testhbfont', [ 'testhbfont.c' ] ],
+    [ 'test-layout', [ 'test-layout.c', 'test-common.c' ] ],
+    [ 'test-fontsets', [ 'test-fontsets.c', 'test-common.c' ] ],
+    [ 'testrandom', [ 'testrandom.c' ] ],
+    [ 'test-pangocairo-threads', [ 'test-pangocairo-threads.c', 'test-common.c' ] ],
   ]
-
-  if build_pangoft2
-    tests += [
-      [ 'testmisc', [ 'testmisc.c' ], [ libpangocairo_dep, libpangoft2_dep, glib_dep, harfbuzz_dep ] ],
-      [ 'testserialize', [ 'testserialize.c' ], [ libpangocairo_dep, libpangoft2_dep ] ],
-    ]
-
-    if host_system != 'darwin'
-      tests += [
-        [ 'test-layout', [ 'test-layout.c', 'test-common.c' ], [ libpangocairo_dep, libpangoft2_dep ] ],
-        [ 'test-fonts', [ 'test-fonts.c', 'test-common.c' ], [ libpangocairo_dep, libpangoft2_dep ] ],
-      ]
-    endif
-  endif
-
-  if host_system != 'darwin'
-    tests += [
-      [ 'testrandom', [ 'testrandom.c' ], [ libpangocairo_dep, gio_dep ] ],
-    ]
-  endif
-
-  if pango_cairo_backends.contains('png')
-    tests += [
-      [ 'test-pangocairo-threads', [ 'test-pangocairo-threads.c' ], [ libpangocairo_dep, cairo_dep ] ],
-    ]
-  endif
 endif
 
 installed_test_data = [
@@ -290,7 +257,7 @@ foreach t: tests
                 install_dir: installed_test_datadir)
 
   bin = executable(name, src,
-                   dependencies: deps,
+                   dependencies: deps + [ libpango_dep ],
                    include_directories: root_inc,
                    c_args: common_cflags + pango_debug_cflags + test_cflags,
                    cpp_args: common_cppflags + pango_debug_cflags + test_cflags,
