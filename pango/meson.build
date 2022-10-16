@@ -312,12 +312,20 @@ if build_pangoft2
   )
   meson.override_dependency('pangoft2', libpangoft2_dep)
 
+  pangoft2_requires = ['pango']
+  if freetype_dep.type_name() == 'pkgconfig'
+    pangoft2_requires += 'freetype2'
+  endif
+  if fontconfig_dep.type_name() == 'pkgconfig'
+    pangoft2_requires += 'fontconfig'
+  endif
+
   pkgconfig.generate(libpangoft2,
     name: 'Pango FT2 and Pango Fc',
     description: 'Freetype 2.0 and fontconfig font support for Pango',
     filebase: 'pangoft2',
     subdirs: pango_api_name,
-    requires: [ 'pango', freetype2_pc, fontconfig_pc ],
+    requires: pangoft2_requires,
   )
 
   # Since we split the introspection data, we also need a split pkg-config
@@ -573,10 +581,9 @@ if cairo_dep.found()
 
   # Create pangocairo.pc according to whether we found Cairo
   # manually
-  if cairo_found_type in ['pkgconfig', 'internal']
-    pango_cairo_requires = [ 'pango', cairo_pc ]
-  else
-    pango_cairo_requires = [ 'pango' ]
+  pangocairo_requires += 'pango'
+  if ['pkgconfig', 'internal'].contains(cairo_found_type)
+    pangocairo_requires += 'cairo'
   endif
 
   pkgconfig.generate(libpangocairo,
@@ -584,7 +591,7 @@ if cairo_dep.found()
     description: 'Cairo rendering support for Pango',
     filebase: 'pangocairo',
     subdirs: pango_api_name,
-    requires: pango_cairo_requires,
+    requires: pangocairo_requires,
   )
 else
   # For usage as a subproject
