@@ -549,10 +549,13 @@ pango_glyph_string_index_to_x_full (PangoGlyphString *glyphs,
     }
 
   if (trailing)
-    cluster_offset = MIN (cluster_offset + 1, cluster_chars);
+    {
+      cluster_offset = MIN (cluster_offset + 1, cluster_chars);
+      start_xpos = (analysis->level % 2) ? start_xpos : width;
+    }
 
   if (G_UNLIKELY (!cluster_chars)) /* pedantic */
-     {
+    {
       *x_pos = start_xpos;
       return;
     }
