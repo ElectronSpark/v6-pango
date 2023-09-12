@@ -1,0 +1,26 @@
+Google website
+Click this link for Apple website
+
+
+---
+
+range 0 14
+0 14 link "http://www.google.com"
+0 14 foreground #00000000ffff
+0 14 underline single
+0 14 underline-color #00000000ffff
+range 14 26
+range 26 30
+26 30 link "http://www.apple.com"
+26 30 foreground #00000000ffff
+26 30 underline single
+26 30 underline-color #00000000ffff
+range 30 2147483647
+
+
+---
+
+[0:14] (NULL) Normal
+[14:26] (NULL) Normal
+[26:30] (NULL) Normal
+[30:2147483647] (NULL) Normal

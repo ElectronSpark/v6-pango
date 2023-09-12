@@ -201,6 +201,7 @@ static const char *attr_type_names[] = {
   "sentence",
   "baseline-shift",
   "font-scale",
+  "url",
   NULL
 };
 
@@ -288,6 +289,7 @@ add_attribute (GtkJsonPrinter *printer,
       break;
     case PANGO_ATTR_FAMILY:
     case PANGO_ATTR_FONT_FEATURES:
+    case PANGO_ATTR_LINK:
       gtk_json_printer_add_string (printer, "value", ((PangoAttrString*)attr)->value);
       break;
     case PANGO_ATTR_STYLE:
@@ -923,6 +925,12 @@ attr_for_type (GtkJsonParser *parser,
     case PANGO_ATTR_FAMILY:
       str = gtk_json_parser_get_string (parser);
       attr = pango_attr_family_new (str);
+      g_free (str);
+      break;
+
+    case PANGO_ATTR_LINK:
+      str = gtk_json_parser_get_string (parser);
+      attr = pango_attr_link_new (str);
       g_free (str);
       break;
 
