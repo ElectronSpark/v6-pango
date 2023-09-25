@@ -229,20 +229,9 @@ if thai_dep.found()
   endif
 endif
 
-# These are for the various .pc files so that things will link
-# properly, depending on whether we have the pkg-config files
-# for those non-GNOME dependencies, or when we find them manually
-# for MSVC builds, as their MSVC build systems do not generate
-# pkg-config files for them
-cairo_pc = ''
-cairo_lib = ''
-freetype2_pc=''
-fontconfig_pc=''
-
 harfbuzz_dep = dependency('harfbuzz',
                           version: harfbuzz_req_version,
                           default_options: ['coretext=enabled'])
-
 pango_deps += harfbuzz_dep
 
 # Platforms where fontconfig is required
@@ -280,10 +269,6 @@ if not fontconfig_dep.found()
 endif
 
 if fontconfig_dep.found()
-  if fontconfig_dep.type_name() in ['pkgconfig', 'internal']
-    fontconfig_pc = 'fontconfig'
-  endif
-
   pango_deps += fontconfig_dep
 
   if fontconfig_dep.type_name() != 'library'
@@ -315,10 +300,6 @@ endif
 # CMake uses 'freetype' rather than 'freetype2' for the package name
 freetype_dep = dependency('freetype2', 'freetype',
                           required: freetype_option)
-
-if freetype_dep.found() and freetype_dep.type_name() in ['pkgconfig', 'internal']
-  freetype2_pc = 'freetype2'
-endif
 
 # To build pangoft2, we need HarfBuzz, FontConfig and FreeType
 build_pangoft2 = fontconfig_dep.found() and freetype_dep.found()
@@ -465,10 +446,6 @@ if cairo_found_type in ['pkgconfig', 'internal']
       pango_cairo_backends += b[3]
     endif
   endforeach
-
-  # This is to set up pangocairo.pc so that things that refer to
-  # it will link correctly
-  cairo_pc = 'cairo'
 elif cairo_found_type == 'library'
   # Fallback: Look for Cairo items manually
   # We need to check for headers for some
@@ -524,25 +501,11 @@ elif cairo_found_type == 'library'
     pango_conf.set('HAVE_CAIRO_PNG', 1)
     pango_cairo_backends += 'png'
   endif
-
-  # This is to set up pangocairo.pc so that things that refer to
-  # it will link correctly, when we don't have pkg-config files for cairo
-  cairo_lib = '-lcairo'
 endif
 
 if cairo_dep.found()
   pango_conf.set('HAVE_CAIRO', 1)
   pango_deps += cairo_dep
-
-  pangocairo_requires = ''
-
-  if pango_font_backends.contains('freetype')
-    pangocairo_requires += 'pangoft2 '
-  endif
-
-  if pango_font_backends.contains('win32')
-    pangocairo_requires += 'pangowin32 '
-  endif
 endif
 
 if cairo_dwrite_dep.found()
