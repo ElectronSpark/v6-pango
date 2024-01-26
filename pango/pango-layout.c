@@ -2121,6 +2121,7 @@ pango_layout_move_cursor_visually (PangoLayout *layout,
   gboolean off_end = FALSE;
   PangoRectangle pos;
   int j;
+  int visual_line_end;
 
   g_return_if_fail (layout != NULL);
   g_return_if_fail (old_index >= 0 && old_index <= layout->length);
@@ -2168,22 +2169,27 @@ pango_layout_move_cursor_visually (PangoLayout *layout,
       old_index == line->start_index + line->length)
     {
       if (line->resolved_dir == PANGO_DIRECTION_LTR)
-        vis_pos = cursors->len;
+          vis_pos = cursors->len;
       else
-        vis_pos = 0;
+          vis_pos = 0;
     }
+
+  if (line->resolved_dir == PANGO_DIRECTION_LTR)
+    visual_line_end = g_array_index(cursors, CursorPos, cursors->len - 1).pos;
+  else
+    visual_line_end = g_array_index(cursors, CursorPos, 0).pos;
 
   /* Handling movement between lines */
   if (line->resolved_dir == PANGO_DIRECTION_LTR)
     {
       if (old_index == line->start_index && direction < 0)
         off_start = TRUE;
-      if (old_index == line->start_index + line->length && direction > 0)
+      if (old_index == visual_line_end && direction > 0)
         off_end = TRUE;
     }
   else
     {
-      if (old_index == line->start_index + line->length && direction < 0)
+      if (old_index == visual_line_end && direction < 0)
         off_end = TRUE;
       if (old_index == line->start_index && direction > 0)
         off_start = TRUE;
