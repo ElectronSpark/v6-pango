@@ -2169,9 +2169,9 @@ pango_layout_move_cursor_visually (PangoLayout *layout,
       old_index == line->start_index + line->length)
     {
       if (line->resolved_dir == PANGO_DIRECTION_LTR)
-          vis_pos = cursors->len;
+        vis_pos = cursors->len;
       else
-          vis_pos = 0;
+        vis_pos = 0;
     }
 
   if (line->resolved_dir == PANGO_DIRECTION_LTR)
