@@ -2114,14 +2114,12 @@ pango_layout_move_cursor_visually (PangoLayout *layout,
   PangoLayoutLine *prev_line;
   PangoLayoutLine *next_line;
   GArray *cursors;
-  int n_vis;
   int vis_pos;
   int start_offset;
   gboolean off_start = FALSE;
   gboolean off_end = FALSE;
   PangoRectangle pos;
   int j;
-  int visual_line_end;
 
   g_return_if_fail (layout != NULL);
   g_return_if_fail (old_index >= 0 && old_index <= layout->length);
@@ -2174,24 +2172,19 @@ pango_layout_move_cursor_visually (PangoLayout *layout,
         vis_pos = 0;
     }
 
-  if (line->resolved_dir == PANGO_DIRECTION_LTR)
-    visual_line_end = g_array_index(cursors, CursorPos, cursors->len - 1).pos;
-  else
-    visual_line_end = g_array_index(cursors, CursorPos, 0).pos;
-
   /* Handling movement between lines */
   if (line->resolved_dir == PANGO_DIRECTION_LTR)
     {
-      if (old_index == line->start_index && direction < 0)
+      if (direction < 0 && (vis_pos == 0 || old_index == g_array_index (cursors, CursorPos, 0).pos))
         off_start = TRUE;
-      if (old_index == visual_line_end && direction > 0)
+      if (direction > 0 && (vis_pos == cursors->len - 1 || old_index == g_array_index (cursors, CursorPos, cursors->len - 1).pos))
         off_end = TRUE;
     }
   else
     {
-      if (old_index == visual_line_end && direction < 0)
+      if (direction < 0 && (vis_pos == 0 || old_index == g_array_index (cursors, CursorPos, 0).pos))
         off_end = TRUE;
-      if (old_index == line->start_index && direction > 0)
+      if (direction > 0 && (vis_pos == cursors->len - 1 || old_index == g_array_index (cursors, CursorPos, cursors->len - 1).pos))
         off_start = TRUE;
     }
 
@@ -2211,8 +2204,8 @@ pango_layout_move_cursor_visually (PangoLayout *layout,
               g_array_unref (cursors);
               return;
             }
+          paragraph_boundary = line->is_paragraph_start;
           line = prev_line;
-          paragraph_boundary = (line->start_index + line->length != old_index);
         }
       else
         {
@@ -2224,26 +2217,42 @@ pango_layout_move_cursor_visually (PangoLayout *layout,
               return;
             }
           line = next_line;
-          paragraph_boundary = (line->start_index != old_index);
+          paragraph_boundary = line->is_paragraph_start;
         }
 
       g_array_set_size (cursors, 0);
-      pango_layout_line_get_cursors (line, strong, cursors);
 
-      n_vis = cursors->len;
+      if (off_start)
+        {
+          /* Find the index of the last grapheme in the line */
+          int grapheme_index = line->start_index + line->length;
+          if (line->length > 0)
+            {
+              int log_pos;
 
-      if (off_start && direction < 0)
-        {
-          vis_pos = n_vis;
-          if (paragraph_boundary)
-            vis_pos++;
+              start_offset = g_utf8_pointer_to_offset (layout->text, layout->text + line->start_index);
+              log_pos = start_offset + pango_utf8_strlen (layout->text + line->start_index, line->length);
+              do
+                {
+                  log_pos--;
+                  grapheme_index = g_utf8_prev_char (layout->text + grapheme_index) - layout->text;
+                }
+              while (log_pos > start_offset && !layout->log_attrs[log_pos].is_cursor_position);
+            }
+
+          pango_layout_line_get_cursors (line, line->resolved_dir == pango_layout_get_direction (layout, grapheme_index), cursors);
         }
-      else if (off_end && direction > 0)
+      else
         {
-          vis_pos = 0;
-          if (paragraph_boundary)
-            vis_pos--;
+          pango_layout_line_get_cursors (line, line->resolved_dir == pango_layout_get_direction (layout, line->start_index), cursors);
         }
+
+      vis_pos = (off_start == (line->resolved_dir == PANGO_DIRECTION_LTR) ? cursors->len - 1 : 0);
+
+      if (paragraph_boundary && direction < 0)
+        vis_pos++;
+      if (paragraph_boundary && direction > 0)
+        vis_pos--;
     }
 
   if (direction < 0)
@@ -2254,7 +2263,7 @@ pango_layout_move_cursor_visually (PangoLayout *layout,
   if (0 <= vis_pos && vis_pos < cursors->len)
     *new_index = g_array_index (cursors, CursorPos, vis_pos).pos;
   else if (vis_pos >= cursors->len - 1)
-    *new_index = line->start_index + line->length;
+    *new_index = g_array_index(cursors, CursorPos, cursors->len - 1).pos;
 
   *new_trailing = 0;
 
