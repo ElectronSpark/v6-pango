@@ -30,27 +30,13 @@
 #include <string>
 #include <vector>
 
-/* stub, for simplicity reasons, if we don't have IDWriteFactory[3|5] */
 #ifdef HAVE_DWRITE_3_H
 # include <dwrite_3.h>
 #else
-# include <dwrite_1.h>
-# define IDWriteFactory3 IUnknown
-# define IDWriteFactory5 IUnknown
-# define IDWriteFontSet IUnknown
-# define IDWriteFontSetBuilder IUnknown
-# define IDWriteFontSetBuilder1 IUnknown
+# include "sdk/win32/dwrite_3.h"
 #endif
 
 #include "pangowin32-private.hpp"
-
-#ifdef _MSC_VER
-# define UUID_OF_IDWRITE_FONT_COLLECTION_LOADER __uuidof (IDWriteFontCollectionLoader)
-# define UUID_OF_IDWRITE_FONT_FILE_ENUMERATOR   __uuidof (IDWriteFontFileEnumerator)
-#else
-# define UUID_OF_IDWRITE_FONT_COLLECTION_LOADER IID_IDWriteFontCollectionLoader
-# define UUID_OF_IDWRITE_FONT_FILE_ENUMERATOR   IID_IDWriteFontFileEnumerator
-#endif
 
 /* COM-derived class for loading custom fonts on systems without IDWriteFactory[3|5] */
 class pango_win32_font_collection_loader_legacy : public IDWriteFontCollectionLoader
@@ -119,7 +105,7 @@ private:
 HRESULT STDMETHODCALLTYPE
 pango_win32_font_collection_loader_legacy::QueryInterface (REFIID iid, void **obj_ptr)
 {
-  if (iid == IID_IUnknown || iid == UUID_OF_IDWRITE_FONT_COLLECTION_LOADER)
+  if (iid == IID_IUnknown || iid == uuidof (IDWriteFontCollectionLoader))
     {
       *obj_ptr = this;
       AddRef();
@@ -152,7 +138,7 @@ pango_win32_font_collection_loader_legacy::Release ()
 HRESULT STDMETHODCALLTYPE
 pango_win32_font_file_enumerator_legacy::QueryInterface (REFIID iid, void **obj_ptr)
 {
-  if (iid == IID_IUnknown || iid == UUID_OF_IDWRITE_FONT_FILE_ENUMERATOR)
+  if (iid == IID_IUnknown || iid == uuidof (IDWriteFontFileEnumerator))
     {
       *obj_ptr = this;
       AddRef ();

@@ -25,32 +25,16 @@
 #include <initguid.h>
 
 #ifdef HAVE_DWRITE_3_H
-/* we need dwrite_3.h for IDWriteFactory[3|5] */
 #include <dwrite_3.h>
-
-# ifdef _MSC_VER
-#  define UUID_OF_IDWriteFactory3 __uuidof (IDWriteFactory3)
-#  define UUID_OF_IDWriteFactory5 __uuidof (IDWriteFactory5)
-# else
-#  define UUID_OF_IDWriteFactory3 IID_IDWriteFactory3
-#  define UUID_OF_IDWriteFactory5 IID_IDWriteFactory5
-# endif
+#else
+#include "sdk/win32/dwrite_3.h"
+#endif
 
 struct _PangoWin32DWriteFontSetBuilder
 {
   IDWriteFontSetBuilder1 *font_set_builder1;
   IDWriteFontSetBuilder *font_set_builder;
 };
-
-#else
-/* stub, for simplicity reasons, if we don't have IDWriteFactory[3|5] */
-# define IDWriteFactory3 IUnknown
-# define IDWriteFactory5 IUnknown
-# define IDWriteFontSet IUnknown
-# define IDWriteFontSetBuilder IUnknown
-# define IDWriteFontSetBuilder1 IUnknown
-#endif
-#include <dwrite_1.h>
 
 #ifdef STRICT
 #undef STRICT
@@ -59,16 +43,6 @@ struct _PangoWin32DWriteFontSetBuilder
 
 #ifdef USE_HB_DWRITE
 #include <hb-directwrite.h>
-#endif
-
-#ifdef _MSC_VER
-# define UUID_OF_IDWriteFactory __uuidof (IDWriteFactory)
-# define UUID_OF_IDWriteFont1 __uuidof (IDWriteFont1)
-# define UUID_OF_IDWriteFontCollection __uuidof (IDWriteFontCollection)
-#else
-# define UUID_OF_IDWriteFactory IID_IDWriteFactory
-# define UUID_OF_IDWriteFont1 IID_IDWriteFont1
-# define UUID_OF_IDWriteFontCollection IID_IDWriteFontCollection
 #endif
 
 PangoWin32DWriteItems *
@@ -80,13 +54,10 @@ pango_win32_init_direct_write (void)
   IDWriteFactory3 *factory3 = NULL;
   IDWriteFactory *factory = NULL;
   gboolean failed = FALSE;
-  gboolean have_idwritefactory3 = FALSE;
-  gboolean have_idwritefactory5 = FALSE;
 
-#ifdef HAVE_DWRITE_3_H
   /* Try to create a IDWriteFactory3 first, which is available on Windows 10+ */
   hr = DWriteCreateFactory (DWRITE_FACTORY_TYPE_SHARED,
-                            UUID_OF_IDWriteFactory3,
+                            uuidof (IDWriteFactory3),
                             reinterpret_cast<IUnknown**> (&factory3));
   if (SUCCEEDED(hr))
     {
@@ -94,20 +65,17 @@ pango_win32_init_direct_write (void)
        * Try to acquire a IDWriteFactory5 object from the IDWriteFactory3 object,
        * which is only available on or after Windows 10 Creators' Update
        */
-      have_idwritefactory3 = TRUE;
-      hr = factory3->QueryInterface (UUID_OF_IDWriteFactory5,
+      hr = factory3->QueryInterface (uuidof (IDWriteFactory5),
                                      reinterpret_cast<void**> (&factory5));
-      if (SUCCEEDED (hr))
-        have_idwritefactory5 = TRUE;
-
-      hr = factory3->QueryInterface (UUID_OF_IDWriteFactory,
+      hr = factory3->QueryInterface (uuidof (IDWriteFactory),
                                      reinterpret_cast<void**> (&factory));
     }
   else
-#endif
-    hr = DWriteCreateFactory (DWRITE_FACTORY_TYPE_SHARED,
-                              UUID_OF_IDWriteFactory,
-                              reinterpret_cast<IUnknown**> (&factory));
+    {
+      hr = DWriteCreateFactory (DWRITE_FACTORY_TYPE_SHARED,
+                                uuidof (IDWriteFactory),
+                                reinterpret_cast<IUnknown**> (&factory));
+    }
 
   if (SUCCEEDED (hr) && factory != NULL)
     {
@@ -117,26 +85,15 @@ pango_win32_init_direct_write (void)
       if (FAILED (hr) || gdi_interop == NULL)
         {
           g_error ("DWriteFactory::GetGdiInterop failed with error code %x", (unsigned)hr);
-          factory->Release ();
-
-          if (have_idwritefactory5)
-            factory5->Release ();
-
-          if (have_idwritefactory3)
-            factory3->Release ();
-
           failed = TRUE;
         }
-
-      if (have_idwritefactory3)
-        dwrite_items->dwrite_factory3 = factory3;
-      if (have_idwritefactory5)
-        dwrite_items->dwrite_factory5 = factory5;
-
-      dwrite_items->have_idwritefactory3 = have_idwritefactory3;
-      dwrite_items->have_idwritefactory5 = have_idwritefactory5;
-      dwrite_items->gdi_interop = gdi_interop;
-      dwrite_items->dwrite_factory = factory;
+      else
+        {
+          dwrite_items->dwrite_factory3 = factory3;
+          dwrite_items->dwrite_factory5 = factory5;
+          dwrite_items->gdi_interop = gdi_interop;
+          dwrite_items->dwrite_factory = factory;
+        }
     }
   else
     {
@@ -145,7 +102,12 @@ pango_win32_init_direct_write (void)
     }
 
   if (failed)
-    g_free (dwrite_items);
+    {
+      SAFE_RELEASE (factory);
+      SAFE_RELEASE (factory5);
+      SAFE_RELEASE (factory3);
+      g_free (dwrite_items);
+    }
 
   return failed ? NULL : dwrite_items;
 }
@@ -156,10 +118,10 @@ pango_win32_dwrite_items_destroy (PangoWin32DWriteItems *dwrite_items)
   dwrite_items->gdi_interop->Release ();
   dwrite_items->dwrite_factory->Release ();
 
-  if (dwrite_items->have_idwritefactory5)
+  if (dwrite_items->dwrite_factory5 != NULL)
     dwrite_items->dwrite_factory5->Release ();
 
-  if (dwrite_items->have_idwritefactory3)
+  if (dwrite_items->dwrite_factory3!= NULL)
     dwrite_items->dwrite_factory3->Release ();
 
   g_free (dwrite_items);
@@ -325,22 +287,21 @@ pango_win32_dwrite_font_map_populate (PangoWin32FontMap *map)
 
   pango_win32_dwrite_font_map_populate_with_collection (map, sys_collection);
 
-#ifdef HAVE_DWRITE_3_H
-  /* the following code requires items from dwrite_3.h */
-  if (dwrite_items->have_idwritefactory5 || dwrite_items->have_idwritefactory3)
+  if (dwrite_items->dwrite_factory5 != NULL ||
+      dwrite_items->dwrite_factory3 != NULL)
     {
       if (map->font_set_builder == NULL)
         map->font_set_builder = g_new0 (PangoWin32DWriteFontSetBuilder, 1);
 
       win10_font_set_builder = map->font_set_builder;
 
-      if (dwrite_items->have_idwritefactory5 &&
+      if (dwrite_items->dwrite_factory5 != NULL &&
           win10_font_set_builder->font_set_builder1 != NULL)
        {
          hr = win10_font_set_builder->font_set_builder1->CreateFontSet (&fontset);
        }
-      else if (dwrite_items->have_idwritefactory3 &&
-          win10_font_set_builder->font_set_builder != NULL)
+      else if (dwrite_items->dwrite_factory3 != NULL &&
+               win10_font_set_builder->font_set_builder != NULL)
        {
          hr = win10_font_set_builder->font_set_builder->CreateFontSet (&fontset);
        }
@@ -353,16 +314,16 @@ pango_win32_dwrite_font_map_populate (PangoWin32FontMap *map)
           IDWriteFontCollection *custom_collection = NULL;
           IDWriteFontCollection1 *custom_collection1 = NULL;
 
-          if (dwrite_items->have_idwritefactory5)
+          if (dwrite_items->dwrite_factory5 != NULL)
             dwrite_items->dwrite_factory5->CreateFontCollectionFromFontSet (fontset,
-                                                                           &custom_collection1);
-          else if  (dwrite_items->have_idwritefactory3)
+                                                                            &custom_collection1);
+          else if (dwrite_items->dwrite_factory3 != NULL)
             dwrite_items->dwrite_factory3->CreateFontCollectionFromFontSet (fontset,
-                                                                             &custom_collection1);
+                                                                            &custom_collection1);
 
           if (SUCCEEDED (hr) && custom_collection1 != NULL)
             {
-              custom_collection1->QueryInterface (UUID_OF_IDWriteFontCollection,
+              custom_collection1->QueryInterface (uuidof (IDWriteFontCollection),
                                                   reinterpret_cast<void **>(&custom_collection));
 
               pango_win32_dwrite_font_map_populate_with_collection (map, custom_collection);
@@ -374,10 +335,8 @@ pango_win32_dwrite_font_map_populate (PangoWin32FontMap *map)
 
       fontset->Release ();
     }
-  else
-#endif /* HAVE_DWRITE_3_H */
-  if (map->custom_fonts_legacy != NULL &&
-      map->custom_fonts_legacy->font_collection_temp != NULL)
+  else if (map->custom_fonts_legacy != NULL &&
+           map->custom_fonts_legacy->font_collection_temp != NULL)
     {
       IDWriteFontCollection *collection = map->custom_fonts_legacy->font_collection_temp;
 
@@ -413,7 +372,7 @@ pango_win32_dwrite_font_is_monospace (gpointer  dwrite_font,
   IDWriteFont1 *font1 = NULL;
   gboolean result = FALSE;
 
-  if (SUCCEEDED (font->QueryInterface(UUID_OF_IDWriteFont1,
+  if (SUCCEEDED (font->QueryInterface(uuidof (IDWriteFont1),
                                       reinterpret_cast<void**>(&font1))))
     {
       *is_monospace = font1->IsMonospacedFont ();
@@ -736,8 +695,6 @@ pango_win32_font_create_hb_face_dwrite (PangoWin32Font *font)
 }
 #endif
 
-#ifdef HAVE_DWRITE_3_H
-/* the following items require items from dwrite_3.h */
 static gboolean
 add_custom_font_factory5 (PangoFontMap     *font_map,
                           IDWriteFactory5  *factory5,
@@ -890,7 +847,6 @@ add_custom_font_factory3 (PangoFontMap     *font_map,
 
   return *error == NULL;
 }
-#endif /* HAVE_DWRITE_3_H */
 
 static gboolean
 add_custom_font_legacy (PangoFontMap    *font_map,
@@ -942,20 +898,17 @@ pango_win32_dwrite_add_font_file (PangoFontMap *font_map,
 
   dwrite_items = pango_win32_get_direct_write_items ();
 
-#ifdef HAVE_DWRITE_3_H
-  /* we don't support custom font loading yet for pre-Windows 10 */
-  if (dwrite_items->have_idwritefactory5)
+  if (dwrite_items->dwrite_factory5 != NULL)
     succeeded = add_custom_font_factory5 (font_map,
                                           dwrite_items->dwrite_factory5,
                                           font_file_path,
                                           error);
-  else if (dwrite_items->have_idwritefactory3)
+  else if (dwrite_items->dwrite_factory3 != NULL)
     succeeded = add_custom_font_factory3 (font_map,
                                           dwrite_items->dwrite_factory3,
                                           font_file_path,
                                           error);
   else
-#endif
     succeeded = add_custom_font_legacy (font_map,
                                         dwrite_items->dwrite_factory,
                                         font_file_path,
