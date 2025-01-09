@@ -66,7 +66,6 @@ struct _PangoLayout
   guint is_wrapped : 1;		/* Whether the layout has any wrapped lines */
   guint ellipsize : 2;		/* PangoEllipsizeMode */
   guint is_ellipsized : 1;	/* Whether the layout has any ellipsized lines */
-  guint is_truncated: 1;	/* Whether the layout has any omitted lines due to height */
   int unknown_glyphs_count;	/* number of unknown glyphs */
 
   /* some caching */
@@ -149,7 +148,8 @@ struct _PangoLayoutIter
 gboolean _pango_layout_line_ellipsize (PangoLayoutLine *line,
 				       PangoAttrList   *attrs,
                                        PangoShapeFlags  shape_flags,
-				       int              goal_width);
+				       int              goal_width,
+                                       gboolean         force_ellipsize);
 
 void     _pango_layout_get_iter (PangoLayout     *layout,
                                  PangoLayoutIter *iter);

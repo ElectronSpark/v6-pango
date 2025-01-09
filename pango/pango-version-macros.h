@@ -803,5 +803,6 @@
 # define PANGO_AVAILABLE_ENUMERATOR_IN_1_56
 #endif
 
+
 #endif /* __PANGO_VERSION_H__ */
 
