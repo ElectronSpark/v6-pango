@@ -637,43 +637,6 @@ pango_win32_font_map_fini (PangoWin32FontMap *win32fontmap)
   g_clear_pointer (&win32fontmap->families_list, g_free);
 }
 
-static void
-pango_win32_font_map_fontset_add_fonts (PangoFontMap          *fontmap,
-                                        PangoContext          *context,
-                                        PangoFontsetSimple *fonts,
-                                        PangoFontDescription  *desc,
-                                        const char            *family)
-{
-  /* Mostly use the "old" pango_font_map_fontset_add_fonts() */
-  /* on Windows so that we can go through the .aliases file */
-  /* to load the appropriate fontset for various texts */
-  PangoFont *font;
-  char **aliases;
-  int n_aliases;
-  int j;
-  PangoWin32FontMap *win32fontmap = PANGO_WIN32_FONT_MAP (fontmap);
-  PangoWin32FontMapClass *class = (PangoWin32FontMapClass*)G_OBJECT_GET_CLASS(win32fontmap);
-
-  lookup_aliases (class->aliases, family, &aliases, &n_aliases);
-  if (n_aliases)
-  {
-    for (j = 0; j < n_aliases; j++)
-    {
-      pango_font_description_set_family_static (desc, aliases[j]);
-      font = pango_win32_font_map_load_font (fontmap, context, desc);
-      if (font)
-        pango_fontset_simple_append (fonts, font);
-    }
-  }
-  else
-  {
-    pango_font_description_set_family_static (desc, family);
-    font = pango_win32_font_map_load_font (fontmap, context, desc);
-    if (font)
-      pango_fontset_simple_append (fonts, font);
-  }
-}
-
 static PangoFontFace *
 pango_win32_font_map_get_face (PangoFontMap *fontmap,
                                PangoFont    *font)
@@ -911,44 +874,13 @@ pango_win32_get_font_family (PangoWin32FontMap *win32fontmap,
   return win32family;
 }
 
-static gboolean
-get_first_font (PangoFontset *fontset G_GNUC_UNUSED,
-                PangoFont    *font,
-                gpointer      data)
-{
-  *(PangoFont **)data = font;
-
-  return TRUE;
-}
-
 static PangoFont *
 pango_win32_font_map_real_load_font (PangoFontMap               *fontmap,
                                      PangoContext               *context,
                                      const PangoFontDescription *description)
 {
-  PangoLanguage *language;
-  PangoFontset *fontset;
-  PangoFont *font = NULL;
-
-  if (context)
-    language = pango_context_get_language (context);
-  else
-    language = NULL;
-
-  fontset = pango_font_map_load_fontset (fontmap, context,
-                                         description, language);
-
-  if (fontset)
-    {
-      pango_fontset_foreach (fontset, get_first_font, &font);
-
-      if (font)
-        g_object_ref (font);
-
-      g_object_unref (fontset);
-    }
-
-  return font;
+  // TODO: this doesn't warn, though
+  return pango_win32_font_map_load_font (fontmap, context, description);
 }
 
 static PangoFont *
@@ -1459,117 +1391,9 @@ pango_win32_font_map_load_fontset (PangoFontMap                 *fontmap,
                                    const PangoFontDescription   *desc,
                                    PangoLanguage                *language)
 {
-  const unsigned int MAX_WARNED_FONTS_CACHE = 50;
-  static GHashTable *warned_fonts = NULL; /* MT-safe */
-  G_LOCK_DEFINE_STATIC (warned_fonts);
-  PangoFontDescription *tmp_desc;
-  const char *family;
-  char **families;
-  int i;
-  PangoFontsetSimple *fonts;
-
   g_return_val_if_fail (fontmap != NULL, NULL);
 
-  family = pango_font_description_get_family (desc);
-  families = g_strsplit (family ? family : "", ",", -1);
-
-  tmp_desc = pango_font_description_copy_static (desc);
-
-  fonts = pango_fontset_simple_new (language);
-
-  for (i = 0; families[i]; i++)
-    pango_win32_font_map_fontset_add_fonts (fontmap,
-                                            context,
-                                            fonts,
-                                            tmp_desc,
-                                            families[i]);
-
-  g_strfreev (families);
-
-  if (!warned_fonts)
-    warned_fonts = g_hash_table_new (g_str_hash, g_str_equal);
-
-  /* The font description was completely unloadable, try with
-   * family == "Sans"
-   */
-  if (pango_fontset_simple_size (fonts) == 0)
-    {
-      char *ctmp1, *ctmp2;
-
-      pango_font_description_set_family_static (tmp_desc,
-                                                pango_font_description_get_family (desc));
-
-      ctmp1 = pango_font_description_to_string (desc);
-      pango_font_description_set_family_static (tmp_desc, "Sans");
-
-      G_LOCK (warned_fonts);
-      if (!g_hash_table_lookup (warned_fonts, ctmp1))
-        {
-          if (g_hash_table_size (warned_fonts) >= MAX_WARNED_FONTS_CACHE)
-            g_hash_table_remove_all (warned_fonts);
-
-          g_hash_table_insert (warned_fonts, g_strdup (ctmp1), GINT_TO_POINTER (1));
-
-          ctmp2 = pango_font_description_to_string (tmp_desc);
-          g_printerr ("couldn't load font \"%s\", falling back to \"%s\", "
-                      "expect ugly output.", ctmp1, ctmp2);
-          g_free (ctmp2);
-        }
-      G_UNLOCK (warned_fonts);
-      g_free (ctmp1);
-
-      pango_win32_font_map_fontset_add_fonts (fontmap,
-                                              context,
-                                              fonts,
-                                              tmp_desc,
-                                              "Sans");
-    }
-
-  /* We couldn't try with Sans and the specified style. Try Sans Normal */
-  if (pango_fontset_simple_size (fonts) == 0)
-    {
-      char *ctmp1, *ctmp2;
-
-      pango_font_description_set_family_static (tmp_desc, "Sans");
-      ctmp1 = pango_font_description_to_string (tmp_desc);
-      pango_font_description_set_style (tmp_desc, PANGO_STYLE_NORMAL);
-      pango_font_description_set_weight (tmp_desc, PANGO_WEIGHT_NORMAL);
-      pango_font_description_set_variant (tmp_desc, PANGO_VARIANT_NORMAL);
-      pango_font_description_set_stretch (tmp_desc, PANGO_STRETCH_NORMAL);
-
-      G_LOCK (warned_fonts);
-      if (!g_hash_table_lookup (warned_fonts, ctmp1))
-        {
-          if (g_hash_table_size (warned_fonts) >= MAX_WARNED_FONTS_CACHE)
-            g_hash_table_remove_all (warned_fonts);
-
-          g_hash_table_insert (warned_fonts, g_strdup (ctmp1), GINT_TO_POINTER (1));
-
-          ctmp2 = pango_font_description_to_string (tmp_desc);
-
-          g_printerr ("couldn't load font \"%s\", falling back to \"%s\", "
-                      "expect ugly output.", ctmp1, ctmp2);
-          g_free (ctmp2);
-        }
-      G_UNLOCK (warned_fonts);
-      g_free (ctmp1);
-
-      pango_win32_font_map_fontset_add_fonts (fontmap,
-                                              context,
-                                              fonts,
-                                              tmp_desc,
-                                              "Sans");
-    }
-
-  pango_font_description_free (tmp_desc);
-
-  /* Everything failed, we are screwed, there is no way to continue,
-   * but lets just not crash here.
-   */
-  if (pango_fontset_simple_size (fonts) == 0)
-      g_warning ("All font fallbacks failed!!!!");
-
-  return PANGO_FONTSET (fonts);
+  return pango_win32_fontset_new ((PangoWin32FontMap*)fontmap, desc, context, language);
 }
 
 /*<private>

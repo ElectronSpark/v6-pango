@@ -83,6 +83,11 @@ typedef PangoFontFaceClass             PangoWin32FaceClass;
 typedef struct _PangoWin32GlyphInfo    PangoWin32GlyphInfo;
 typedef struct _PangoWin32MetricsInfo  PangoWin32MetricsInfo;
 
+interface IDWriteFontCollection;
+interface IDWriteFontFallback;
+interface IDWriteFontFallback1;
+interface IDWriteNumberSubstitution;
+
 struct _PangoWin32FontMap
 {
   PangoFontMap parent_instance;
@@ -108,6 +113,11 @@ struct _PangoWin32FontMap
   /* for loading custom fonts on Windows 10+ */
   gpointer font_set_builder1; /* IDWriteFontSetBuilder1 */
   gpointer font_set_builder; /* IDWriteFontSetBuilder */
+
+  interface IDWriteFontCollection *dwrite_font_collection;
+  interface IDWriteFontFallback *dwrite_font_fallback;
+  interface IDWriteFontFallback1 *dwrite_font_fallback1;
+  interface IDWriteNumberSubstitution *dwrite_number_substitution;
 };
 
 struct _PangoWin32FontMapClass
@@ -244,6 +254,12 @@ void                  pango_win32_font_map_cache_clear        (PangoFontMap     
 gboolean              pango_win32_dwrite_add_font_file        (PangoFontMap          *font_map,
                                                                const char            *font_file_path,
                                                                GError               **error);
+
+// TODO: add PangoContext argument
+PangoFontset *        pango_win32_fontset_new                 (PangoWin32FontMap          *fontmap_win32,
+                                                               const PangoFontDescription *description,
+                                                               PangoContext               *context,
+                                                               PangoLanguage              *language);
 
 G_END_DECLS
 

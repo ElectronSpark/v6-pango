@@ -294,7 +294,12 @@ pango_win32_dwrite_font_map_populate (PangoWin32FontMap *map)
 
   pango_win32_dwrite_font_map_add_collection (map, sys_collection);
 
-  sys_collection->Release ();
+  map->dwrite_font_collection = sys_collection;
+  // TODO: what if it fails?
+  // TODO: Add and use IDWriteFactory2
+  dwrite_items->dwrite_factory3->GetSystemFontFallback(&map->dwrite_font_fallback);
+  map->dwrite_font_fallback1 = nullptr;
+  //map->dwrite_font_fallback->QueryInterface(IID_PPV_ARGS (&map->dwrite_font_fallback1)):
 }
 
 gpointer
