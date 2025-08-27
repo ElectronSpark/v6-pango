@@ -37,7 +37,7 @@
 /* We embed a private struct right *before* a where a PangoLanguage *
  * points to.
  */
-
+static char *runtime_fallback_languages = NULL;
 typedef struct {
   gconstpointer lang_info;
   gconstpointer script_for_lang;
@@ -736,9 +736,6 @@ pango_language_includes_script (PangoLanguage *language,
   return FALSE;
 }
 
-
-
-
 /*
  * From script to language
  */
@@ -755,6 +752,9 @@ parse_default_languages (void)
 
   if (p == NULL)
     p = getenv ("LANGUAGE");
+
+  if (p == NULL)
+    p = runtime_fallback_languages;
 
   if (p == NULL)
     return NULL;
@@ -795,8 +795,46 @@ parse_default_languages (void)
 
 G_LOCK_DEFINE_STATIC (languages);
 static gboolean initialized = FALSE; /* MT-safe */
-static PangoLanguage * const * languages = NULL; /* MT-safe */
+static PangoLanguage ** languages = NULL; /* MT-safe */
 static GHashTable *hash = NULL; /* MT-safe */
+
+/**
+ * pango_language_set_fallback_order:
+ * @list: (nullable): a colon-separated list e.g. "ja:zh-CN:ko"
+ *
+ * Sets the preferred UI language list that Pango uses when no
+ * `PANGO_LANGUAGE` or `LANGUAGE` environment variables are set.
+ *
+ * The string is parsed in the same format as `PANGO_LANGUAGE` / `LANGUAGE`,
+ * and is only consulted when those env vars are unset. This function can be
+ * called at runtime to change the fallback list.
+ *
+ * Since: 1.58
+ */
+void
+pango_language_set_fallback_order (const char *list)
+{
+  G_LOCK (languages);
+
+  g_free (runtime_fallback_languages);
+  runtime_fallback_languages = g_strdup (list);
+
+  /* If the language list was already initialized, we need to reset it
+   * so that the new fallback order is picked up on the next use.
+   */
+  if (initialized)
+    {
+      languages = NULL;
+
+      if (hash)
+        g_hash_table_destroy (hash);
+      hash = NULL;
+
+      initialized = FALSE;
+    }
+
+  G_UNLOCK (languages);
+}
 
 static PangoLanguage *
 _pango_script_get_default_language (PangoScript script)

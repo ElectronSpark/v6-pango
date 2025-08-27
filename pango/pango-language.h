@@ -64,7 +64,8 @@ gboolean                pango_language_includes_script          (PangoLanguage  
 PANGO_AVAILABLE_IN_1_22
 const PangoScript *     pango_language_get_scripts              (PangoLanguage  *language,
                                                                  int            *num_scripts);
-
+PANGO_AVAILABLE_IN_ALL
+void 			pango_language_set_fallback_order 	(const char *list);
 G_END_DECLS
 
 #endif /* __PANGO_LANGUAGE_H__ */
