@@ -1,5 +1,6 @@
 pango_sources = [
   'break.c',
+  'pango-dict.c',
   'ellipsize.c',
   'fonts.c',
   'glyphstring.c',
@@ -110,9 +111,14 @@ pango_cflags = [
   '-DPANGO_COMPILATION',
   '-DSYSCONFDIR="@0@"'.format(pango_sysconfdir),
   '-DLIBDIR="@0@"'.format(pango_libdir),
+  '-DPANGO_DATADIR="@0@"'.format(pango_datadir),
 ]
 
 pango_inc = include_directories('.')
+
+install_data('cjdict.pangodict',
+  install_dir: join_paths(pango_datadir, 'pango'),
+)
 
 libpango = library(
   pango_api_name,
