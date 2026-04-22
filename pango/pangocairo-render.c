@@ -683,6 +683,19 @@ pango_cairo_renderer_draw_glyphs (PangoRenderer     *renderer,
 					 x, y);
 }
 
+static PangoAttribute *
+find_attribute (GSList        *attr_list,
+                PangoAttrType  type)
+{
+  GSList *node;
+
+  for (node = attr_list; node; node = node->next)
+    if (((PangoAttribute *) node->data)->klass->type == type)
+      return (PangoAttribute *) node->data;
+
+  return NULL;
+}
+
 static void
 pango_cairo_renderer_draw_glyph_item (PangoRenderer     *renderer,
 				      const char        *text,
@@ -695,6 +708,16 @@ pango_cairo_renderer_draw_glyph_item (PangoRenderer     *renderer,
   PangoGlyphString   *glyphs    = glyph_item->glyphs;
   PangoItem          *item      = glyph_item->item;
   gboolean            backward  = (item->analysis.level & 1) != 0;
+  PangoAttribute     *link_attr = find_attribute (glyph_item->item->analysis.extra_attrs, PANGO_ATTR_LINK);
+
+  GString *cairo_link = NULL;
+  if (link_attr) {
+    cairo_link = g_string_new (NULL);
+    g_string_append (cairo_link, "uri='");
+    g_string_append (cairo_link, ((PangoAttrString*)link_attr)->value);
+    g_string_append_c (cairo_link, '\'');
+    cairo_tag_begin (crenderer->cr, CAIRO_TAG_LINK, cairo_link->str);
+  }
 
   PangoGlyphItemIter   iter;
   cairo_text_cluster_t *cairo_clusters;
@@ -803,6 +826,11 @@ pango_cairo_renderer_draw_glyph_item (PangoRenderer     *renderer,
 						     font,
 						     x, y,
 						     segment_use_hex_box);
+  }
+
+  if (cairo_link) {
+    cairo_tag_end (crenderer->cr, CAIRO_TAG_LINK);
+    g_free (g_string_free (cairo_link, FALSE));
   }
 
   if (cairo_clusters != stack_clusters)

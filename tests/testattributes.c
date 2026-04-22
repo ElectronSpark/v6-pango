@@ -76,6 +76,7 @@ test_attributes_basic (void)
   test_copy (pango_attr_line_height_new_absolute (3000));
   test_copy (pango_attr_word_new ());
   test_copy (pango_attr_sentence_new ());
+  test_copy (pango_attr_link_new ("https://pango.gnome.org/"));
 }
 
 static void
@@ -126,7 +127,7 @@ test_binding (PangoAttribute *attr)
     INVALID, LANGUAGE, STRING, INT, INT, INT, INT, SIZE, FONT_DESC, COLOR,
     COLOR, INT, INT, INT, SHAPE, FLOAT, INT, INT, COLOR, COLOR, SIZE,
     INT, INT, FONT_FEATURES, INT, INT, INT, INT, INT, INT, COLOR, FLOAT,
-    INT, INT, INT, INT, INT, INT
+    INT, INT, INT, INT, INT, INT, STRING
   };
 
   switch (attr_base[attr->klass->type])
@@ -210,6 +211,7 @@ test_binding_helpers (void)
   test_binding (pango_attr_line_height_new_absolute (3000));
   test_binding (pango_attr_word_new ());
   test_binding (pango_attr_sentence_new ());
+  test_binding (pango_attr_link_new ("https://pango.gnome.org/"));
 }
 
 static void

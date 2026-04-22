@@ -1574,6 +1574,32 @@ pango_attr_text_transform_new (PangoTextTransform transform)
 
   return pango_attr_int_new (&klass, transform);
 }
+
+/**
+ * pango_attr_link_new:
+ * @url: the hyperlink url destination
+ *
+ * Create a new link attribute.
+ *
+ * Return value: (transfer full): the newly allocated
+ *   `PangoAttribute`, which should be freed with
+ *   [method@Pango.Attribute.destroy]
+ */
+PangoAttribute *
+pango_attr_link_new (const char *url)
+{
+  static const PangoAttrClass klass = {
+    PANGO_ATTR_LINK,
+    pango_attr_string_copy,
+    pango_attr_string_destroy,
+    pango_attr_string_equal
+  };
+
+  g_return_val_if_fail (url != NULL, NULL);
+
+  return pango_attr_string_new (&klass, url);
+}
+
 /* }}} */
 /* {{{ Binding helpers */
 
@@ -1671,6 +1697,7 @@ pango_attribute_as_string (PangoAttribute *attr)
   switch ((int)attr->klass->type)
     {
     case PANGO_ATTR_FAMILY:
+    case PANGO_ATTR_LINK:
       return (PangoAttrString *)attr;
 
     default:
@@ -3011,6 +3038,29 @@ pango_attr_list_from_string (const char *text)
           g_free (str);
           break;
 
+        case PANGO_ATTR_LINK:
+          endp = (char *)p + strcspn (p, ",\n");
+          if (!is_valid_end_char (*endp)) goto fail;
+          if (p[0] == '"')
+            {
+              char *str2;
+
+              len = endp - p;
+              while (len > 0 && p[len - 1] == ' ')
+                len--;
+
+              if (p[len - 1] != '"') goto fail;
+
+              str2 = g_strndup (p + 1, len - 2);
+              str = g_strcompress (str2);
+              g_free (str2);
+            }
+          else
+            str = g_strndup (p, endp - p);
+          attr = pango_attr_link_new (str);
+          g_free (str);
+          break;
+  
         case PANGO_ATTR_STYLE:
           ENUM_ATTR(style, PangoStyle, PANGO_STYLE_NORMAL, PANGO_STYLE_ITALIC);
           break;

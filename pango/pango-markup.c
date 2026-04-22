@@ -91,6 +91,12 @@ typedef gboolean (*TagParseFunc) (MarkupData            *md,
 				  GMarkupParseContext   *context,
 				  GError               **error);
 
+static gboolean a_parse_func        (MarkupData           *md,
+				     OpenTag              *tag,
+				     const gchar         **names,
+				     const gchar         **values,
+				     GMarkupParseContext  *context,
+				     GError              **error);
 static gboolean b_parse_func        (MarkupData           *md,
 				     OpenTag              *tag,
 				     const gchar         **names,
@@ -339,6 +345,11 @@ start_element_handler  (GMarkupParseContext *context,
 
   switch (*element_name)
     {
+    case 'a':
+      if (strcmp ("a", element_name) == 0)
+  parse_func = a_parse_func;
+      break;
+
     case 'b':
       if (strcmp ("b", element_name) == 0)
 	parse_func = b_parse_func;
@@ -832,6 +843,117 @@ add_attribute (OpenTag        *ot,
 	   return FALSE;                                       \
 	 } }G_STMT_END
 
+/* a string compare func that ignores '-' vs '_' differences */
+static gint
+attr_strcmp (gconstpointer pa,
+	     gconstpointer pb)
+{
+  const char *a = pa;
+  const char *b = pb;
+
+  int ca;
+  int cb;
+
+  while (*a && *b)
+    {
+      ca = *a++;
+      cb = *b++;
+
+      if (ca == cb)
+	continue;
+
+      ca = ca == '_' ? '-' : ca;
+      cb = cb == '_' ? '-' : cb;
+
+      if (ca != cb)
+	return cb - ca;
+    }
+
+  ca = *a;
+  cb = *b;
+
+  return cb - ca;
+}
+
+static gboolean
+a_parse_func        (MarkupData            *md G_GNUC_UNUSED,
+		     OpenTag               *tag,
+		     const gchar          **names,
+		     const gchar          **values G_GNUC_UNUSED,
+		     GMarkupParseContext   *context,
+		     GError               **error)
+{
+  int line_number, char_number;
+  int i;
+
+  const char *href = NULL;
+
+  g_markup_parse_context_get_position (context,
+				       &line_number, &char_number);
+
+#define CHECK_DUPLICATE(var) G_STMT_START{                              \
+	  if ((var) != NULL) {                                          \
+	    g_set_error (error, G_MARKUP_ERROR,                         \
+			 G_MARKUP_ERROR_INVALID_CONTENT,                \
+			 _("Attribute '%s' occurs twice on <a> tag "    \
+			   "on line %d char %d, may only occur once"),  \
+			 names[i], line_number, char_number);           \
+	    return FALSE;                                               \
+	  }}G_STMT_END
+#define CHECK_ATTRIBUTE2(var, name) \
+	if (attr_strcmp (names[i], (name)) == 0) { \
+	  CHECK_DUPLICATE (var); \
+	  (var) = values[i]; \
+	  found = TRUE; \
+	  break; \
+	}
+#define CHECK_ATTRIBUTE(var) CHECK_ATTRIBUTE2 (var, G_STRINGIFY (var))
+
+  i = 0;
+  while (names[i])
+    {
+      gboolean found = FALSE;
+
+      switch (names[i][0]) {
+      case 'h':
+        CHECK_ATTRIBUTE (href);
+        break;
+      default:
+        // <a> supports href only at this time
+        break;
+      }
+
+      if (!found)
+        {
+	  g_set_error (error, G_MARKUP_ERROR,
+		       G_MARKUP_ERROR_UNKNOWN_ATTRIBUTE,
+		       _("Attribute '%s' is not allowed on the <a> tag "
+			 "on line %d char %d"),
+		       names[i], line_number, char_number);
+	  return FALSE;
+        }
+
+      ++i;
+    }
+
+#undef CHECK_ATTRIBUTE
+#undef CHECK_ATTRIBUTE2
+#undef CHECK_DUPLICATE
+
+  if (G_UNLIKELY (href))
+    {
+      PangoColor color;
+      pango_color_parse_with_alpha(&color, NULL, "blue");
+
+      add_attribute (tag, pango_attr_link_new (href));
+      add_attribute (tag, pango_attr_foreground_new (color.red, color.green, color.blue));
+      add_attribute (tag, pango_attr_underline_new (PANGO_UNDERLINE_SINGLE));
+      add_attribute (tag, pango_attr_underline_color_new (color.red, color.green, color.blue));
+    }
+
+  return TRUE;
+}
+
 static gboolean
 b_parse_func        (MarkupData            *md G_GNUC_UNUSED,
 		     OpenTag               *tag,
@@ -923,38 +1045,6 @@ done:
     open_tag_set_absolute_font_scale (tag, factor);
 
   return TRUE;
-}
-
-/* a string compare func that ignores '-' vs '_' differences */
-static gint
-attr_strcmp (gconstpointer pa,
-	     gconstpointer pb)
-{
-  const char *a = pa;
-  const char *b = pb;
-
-  int ca;
-  int cb;
-
-  while (*a && *b)
-    {
-      ca = *a++;
-      cb = *b++;
-
-      if (ca == cb)
-	continue;
-
-      ca = ca == '_' ? '-' : ca;
-      cb = cb == '_' ? '-' : cb;
-
-      if (ca != cb)
-	return cb - ca;
-    }
-
-  ca = *a;
-  cb = *b;
-
-  return cb - ca;
 }
 
 static gboolean
@@ -1233,6 +1323,7 @@ span_parse_func     (MarkupData            *md G_GNUC_UNUSED,
   const char *text_transform = NULL;
   const char *segment = NULL;
   const char *font_scale = NULL;
+  const char *href = NULL;
 
   g_markup_parse_context_get_position (context,
 				       &line_number, &char_number);
@@ -1311,6 +1402,9 @@ span_parse_func     (MarkupData            *md G_GNUC_UNUSED,
 	CHECK_ATTRIBUTE (gravity);
 	CHECK_ATTRIBUTE (gravity_hint);
 	break;
+        case 'h':
+	CHECK_ATTRIBUTE (href);
+        break;
       case 'i':
         CHECK_ATTRIBUTE (insert_hyphens);
         break;
@@ -1351,6 +1445,10 @@ span_parse_func     (MarkupData            *md G_GNUC_UNUSED,
 
       ++i;
     }
+
+#undef CHECK_ATTRIBUTE
+#undef CHECK_ATTRIBUTE2
+#undef CHECK_DUPLICATE
 
   /* Parse desc first, then modify it with other font-related attributes. */
   if (G_UNLIKELY (desc))
@@ -1576,7 +1674,10 @@ span_parse_func     (MarkupData            *md G_GNUC_UNUSED,
 
       add_attribute (tag, pango_attr_overline_color_new (color.red, color.green, color.blue));
     }
-
+  if (G_UNLIKELY (href))
+    {
+      add_attribute (tag, pango_attr_link_new (href));
+    }
   if (G_UNLIKELY (gravity))
     {
       PangoGravity gr = PANGO_GRAVITY_SOUTH;
