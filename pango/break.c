@@ -1972,6 +1972,7 @@ default_break (const char    *text,
 /* {{{ Script-specific tailoring */
 
 #include "break-arabic.c"
+#include "break-cjk.c"
 #include "break-indic.c"
 #include "break-thai.c"
 #include "break-latin.c"
@@ -2008,6 +2009,12 @@ break_script (const char          *item_text,
 
     case PANGO_SCRIPT_LATIN:
       break_latin (item_text, item_length, analysis, attrs, attrs_len);
+      break;
+
+    case PANGO_SCRIPT_HAN:
+    case PANGO_SCRIPT_HIRAGANA:
+    case PANGO_SCRIPT_KATAKANA:
+      break_cjk (item_text, item_length, analysis, attrs, attrs_len);
       break;
 
     default:
