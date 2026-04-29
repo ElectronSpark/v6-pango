@@ -565,8 +565,10 @@ root_inc = include_directories('.')
 pango_inc = include_directories('pango')
 
 subdir('pango')
-subdir('utils')
-subdir('tools')
+if get_option('build-tools')
+  subdir('utils')
+  subdir('tools')
+endif
 subdir('docs')
 if get_option('build-testsuite')
   subdir('tests')
