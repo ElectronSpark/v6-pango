@@ -421,6 +421,8 @@ if host_system == 'windows'
     'pangowin32-fontcache.c',
     'pangowin32-fontmap.c',
     'pangowin32-dwrite-fontmap.cpp',
+    'pangowin32-fontset.cpp',
+    'pangowin32-utils.cpp',
   ]
 
   pangowin32_deps = pango_deps + [
