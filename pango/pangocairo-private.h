@@ -105,13 +105,17 @@ struct _PangoCairoFontIface
   gssize cf_priv_offset;
 };
 
+_PANGO_EXTERN
 gboolean _pango_cairo_font_install (PangoFont *font,
 				    cairo_t   *cr);
+_PANGO_EXTERN
 cairo_scaled_font_t *_pango_cairo_font_get_hex_box_scaled_font (PangoCairoFont *cfont);
+_PANGO_EXTERN
 unsigned long _pango_cairo_font_encode_hex_box_glyph (PangoCairoFont *cfont,
 						      PangoGlyph      glyph);
 PangoFontMetrics * _pango_cairo_font_get_metrics (PangoFont     *font,
 						  PangoLanguage *language);
+_PANGO_EXTERN
 PangoCairoFontHexBoxInfo *_pango_cairo_font_get_hex_box_info (PangoCairoFont *cfont);
 
 void _pango_cairo_font_private_initialize (PangoCairoFontPrivate      *cf_priv,

@@ -150,9 +150,11 @@ gboolean _pango_layout_line_ellipsize (PangoLayoutLine *line,
                                        PangoShapeFlags  shape_flags,
 				       int              goal_width);
 
+_PANGO_EXTERN
 void     _pango_layout_get_iter (PangoLayout     *layout,
                                  PangoLayoutIter *iter);
 
+_PANGO_EXTERN
 void     _pango_layout_iter_destroy (PangoLayoutIter *iter);
 
 G_END_DECLS
