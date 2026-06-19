@@ -42,7 +42,6 @@ void _pango_shape_shape (const char       *text,
 			 PangoRectangle   *shape_logical,
 			 PangoGlyphString *glyphs);
 
-_PANGO_EXTERN
 void _pango_shape_get_extents (gint              n_chars,
 			       PangoRectangle   *shape_ink,
 			       PangoRectangle   *shape_logical,
